@@ -29,3 +29,27 @@ jobs:
         run: npm install
       - name: Build frontend
         run: npm run build
+
+  backend-build:
+    name: Backend install, Prisma validation and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/al_khwarizmi?schema=public
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Generate Prisma client
+        run: npm run prisma:generate
+      - name: Validate Prisma schema
+        run: npm run prisma:validate
+      - name: Build API
+        run: npm run build

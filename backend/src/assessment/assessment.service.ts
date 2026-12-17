@@ -159,7 +159,7 @@ export class AssessmentService {
 
   private async assertEnrollment(courseId: string, userId: string) {
     const enrollment = await this.prisma.enrollment.findUnique({ where: { userId_courseId: { userId, courseId } }, select: { status: true } });
-    if (!enrollment || ![EnrollmentStatus.ACTIVE, EnrollmentStatus.COMPLETED].includes(enrollment.status)) {
+    if (!enrollment || (enrollment.status !== EnrollmentStatus.ACTIVE && enrollment.status !== EnrollmentStatus.COMPLETED)) {
       throw new ForbiddenException('Bu materialni ko‘rish uchun kursga yozilgan bo‘lishingiz kerak.');
     }
   }

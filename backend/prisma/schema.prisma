@@ -31,22 +31,40 @@ enum EnrollmentStatus {
   CANCELLED
 }
 
+enum QuizStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum AssignmentStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum SubmissionStatus {
+  SUBMITTED
+  REVIEWED
+}
+
 model User {
-  id              String       @id @default(cuid())
-  email           String       @unique
-  passwordHash    String
-  firstName       String
-  lastName        String
-  role            UserRole     @default(STUDENT)
-  status          UserStatus   @default(PENDING)
-  emailVerifiedAt DateTime?
-  createdAt       DateTime     @default(now())
-  updatedAt       DateTime     @updatedAt
-
-  coursesCreated  Course[]     @relation("CourseCreator")
-  enrollments     Enrollment[]
-  lessonProgress  LessonProgress[]
-
+  id                      String       @id @default(cuid())
+  email                   String       @unique
+  passwordHash            String
+  firstName               String
+  lastName                String
+  role                    UserRole     @default(STUDENT)
+  status                  UserStatus   @default(PENDING)
+  emailVerifiedAt         DateTime?
+  createdAt               DateTime     @default(now())
+  updatedAt               DateTime     @updatedAt
+  coursesCreated          Course[]     @relation("CourseCreator")
+  enrollments             Enrollment[]
+  lessonProgress          LessonProgress[]
+  quizAttempts            QuizAttempt[]
+  assignmentSubmissions   AssignmentSubmission[]
+  assignmentReviews       AssignmentSubmission[] @relation("SubmissionReviewer")
   @@index([role, status])
 }
 
@@ -60,11 +78,11 @@ model Course {
   creatorId     String
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
-
   creator       User         @relation("CourseCreator", fields: [creatorId], references: [id], onDelete: Restrict)
   modules       CourseModule[]
   enrollments   Enrollment[]
-
+  quizzes       Quiz[]
+  assignments   Assignment[]
   @@index([status, createdAt])
 }
 
@@ -76,10 +94,8 @@ model CourseModule {
   courseId    String
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
-
   course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
   lessons     Lesson[]
-
   @@unique([courseId, position])
   @@index([courseId])
 }
@@ -94,25 +110,21 @@ model Lesson {
   moduleId    String
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
-
   module      CourseModule     @relation(fields: [moduleId], references: [id], onDelete: Cascade)
   progress    LessonProgress[]
-
   @@unique([moduleId, position])
   @@index([moduleId, isPublished])
 }
 
 model Enrollment {
-  id         String           @id @default(cuid())
-  userId     String
-  courseId   String
-  status     EnrollmentStatus @default(ACTIVE)
-  enrolledAt DateTime         @default(now())
+  id          String           @id @default(cuid())
+  userId      String
+  courseId    String
+  status      EnrollmentStatus @default(ACTIVE)
+  enrolledAt  DateTime         @default(now())
   completedAt DateTime?
-
-  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  course     Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
-
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course      Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
   @@unique([userId, courseId])
   @@index([courseId, status])
   @@index([userId, status])
@@ -123,10 +135,107 @@ model LessonProgress {
   userId      String
   lessonId    String
   completedAt DateTime @default(now())
-
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   lesson      Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
-
   @@unique([userId, lessonId])
   @@index([lessonId])
+}
+
+model Quiz {
+  id           String      @id @default(cuid())
+  title        String
+  description  String?     @db.Text
+  status       QuizStatus  @default(DRAFT)
+  courseId     String
+  timeLimitSec Int?
+  maxAttempts  Int         @default(1)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  course       Course      @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  questions    QuizQuestion[]
+  attempts     QuizAttempt[]
+  @@index([courseId, status])
+}
+
+model QuizQuestion {
+  id       String       @id @default(cuid())
+  quizId   String
+  prompt   String       @db.Text
+  position Int
+  points   Int          @default(1)
+  quiz     Quiz         @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  options  QuizOption[]
+  answers  QuizAnswer[]
+  @@unique([quizId, position])
+}
+
+model QuizOption {
+  id         String       @id @default(cuid())
+  questionId String
+  text       String       @db.Text
+  isCorrect  Boolean      @default(false)
+  question   QuizQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  answers    QuizAnswer[]
+  @@index([questionId])
+}
+
+model QuizAttempt {
+  id          String       @id @default(cuid())
+  quizId      String
+  userId      String
+  score       Float
+  maxScore    Int
+  startedAt   DateTime     @default(now())
+  submittedAt DateTime     @default(now())
+  quiz        Quiz         @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  answers     QuizAnswer[]
+  @@index([quizId, userId, submittedAt])
+}
+
+model QuizAnswer {
+  id               String       @id @default(cuid())
+  attemptId        String
+  questionId       String
+  selectedOptionId String
+  isCorrect        Boolean
+  awardedPoints    Int
+  attempt          QuizAttempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question         QuizQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  selectedOption   QuizOption   @relation(fields: [selectedOptionId], references: [id], onDelete: Restrict)
+  @@unique([attemptId, questionId])
+}
+
+model Assignment {
+  id           String           @id @default(cuid())
+  title        String
+  instructions String           @db.Text
+  status       AssignmentStatus @default(DRAFT)
+  courseId     String
+  dueAt        DateTime?
+  maxPoints    Int              @default(100)
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  course       Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  submissions  AssignmentSubmission[]
+  @@index([courseId, status])
+}
+
+model AssignmentSubmission {
+  id            String           @id @default(cuid())
+  assignmentId  String
+  userId        String
+  content       String           @db.Text
+  attachmentUrl String?
+  status        SubmissionStatus @default(SUBMITTED)
+  grade         Float?
+  feedback      String?          @db.Text
+  submittedAt   DateTime         @default(now())
+  reviewedAt    DateTime?
+  reviewerId    String?
+  assignment    Assignment       @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reviewer      User?            @relation("SubmissionReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  @@unique([assignmentId, userId])
+  @@index([assignmentId, status])
 }

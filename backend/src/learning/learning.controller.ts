@@ -27,6 +27,13 @@ export class LearningController {
     return this.learning.listMyProgress(request.user.id);
   }
 
+  @Get('courses/:courseId/learning')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.STUDENT)
+  enrolledCourse(@Param('courseId') courseId: string, @Req() request: UserRequest) {
+    return this.learning.getEnrolledCourse(courseId, request.user.id);
+  }
+
   @Post('courses/:courseId/enroll')
   @Roles(UserRole.STUDENT, UserRole.TEACHER, UserRole.ADMIN)
   @UseGuards(RolesGuard)
@@ -39,6 +46,13 @@ export class LearningController {
   @UseGuards(RolesGuard)
   completeLesson(@Param('lessonId') lessonId: string, @Req() request: UserRequest) {
     return this.learning.completeLesson(lessonId, request.user.id);
+  }
+
+  @Get('courses/:courseId/progress')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.TEACHER, UserRole.ADMIN)
+  courseProgress(@Param('courseId') courseId: string, @Req() request: UserRequest) {
+    return this.learning.listCourseProgress(courseId, request.user);
   }
 
   @Post('courses/:courseId/modules')

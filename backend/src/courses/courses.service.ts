@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -22,8 +23,63 @@ export class CoursesService {
         slug: true,
         description: true,
         coverImageUrl: true,
+        priceUzs: true,
         createdAt: true,
         _count: { select: { modules: true, enrollments: true } },
+      },
+    });
+  }
+
+  listMine(actor: { id: string; role: UserRole }) {
+    return this.prisma.course.findMany({
+      where: actor.role === UserRole.ADMIN ? {} : { creatorId: actor.id },
+      orderBy: { updatedAt: 'desc' },
+      select: {
+        id: true,
+        title: true,
+        slug: true,
+        description: true,
+        coverImageUrl: true,
+        priceUzs: true,
+        status: true,
+        createdAt: true,
+        updatedAt: true,
+        _count: { select: { modules: true, enrollments: true } },
+      },
+    });
+  }
+
+  async getManageableCourse(courseId: string, actor: { id: string; role: UserRole }) {
+    await this.assertCanManage(courseId, actor);
+    return this.prisma.course.findUniqueOrThrow({
+      where: { id: courseId },
+      select: {
+        id: true,
+        title: true,
+        slug: true,
+        description: true,
+        priceUzs: true,
+        status: true,
+        modules: {
+          orderBy: { position: 'asc' },
+          select: {
+            id: true,
+            title: true,
+            description: true,
+            position: true,
+            lessons: {
+              orderBy: { position: 'asc' },
+              select: {
+                id: true,
+                title: true,
+                content: true,
+                videoUrl: true,
+                position: true,
+                isPublished: true,
+              },
+            },
+          },
+        },
       },
     });
   }
@@ -37,6 +93,7 @@ export class CoursesService {
         slug: true,
         description: true,
         coverImageUrl: true,
+        priceUzs: true,
         modules: {
           orderBy: { position: 'asc' },
           select: {
@@ -47,7 +104,7 @@ export class CoursesService {
             lessons: {
               where: { isPublished: true },
               orderBy: { position: 'asc' },
-              select: { id: true, title: true, position: true, videoUrl: true },
+              select: { id: true, title: true, position: true },
             },
           },
         },
@@ -74,6 +131,21 @@ export class CoursesService {
         creatorId: true,
         createdAt: true,
       },
+    });
+  }
+
+  async publish(courseId: string, actor: { id: string; role: UserRole }) {
+    await this.assertCanManage(courseId, actor);
+    const publishedLessonCount = await this.prisma.lesson.count({
+      where: { isPublished: true, module: { courseId } },
+    });
+    if (publishedLessonCount === 0) {
+      throw new BadRequestException('E’lon qilishdan oldin kamida bitta ochiq dars yarating.');
+    }
+    return this.prisma.course.update({
+      where: { id: courseId },
+      data: { status: CourseStatus.PUBLISHED },
+      select: { id: true, title: true, slug: true, status: true, updatedAt: true },
     });
   }
 

@@ -1,5 +1,7 @@
 import {
   IsOptional,
+  IsInt,
+  Min,
   IsString,
   IsUrl,
   Matches,
@@ -26,4 +28,9 @@ export class CreateCourseDto {
   @IsOptional()
   @IsUrl({ protocols: ['https'], require_protocol: true })
   coverImageUrl?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  priceUzs?: number;
 }

@@ -1,6 +1,10 @@
-import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsEmail, IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
 export class RegisterDto {
+  @IsOptional()
+  @IsIn(['STUDENT', 'TEACHER'])
+  accountType?: 'STUDENT' | 'TEACHER';
+
   @IsEmail()
   @MaxLength(254)
   email!: string;

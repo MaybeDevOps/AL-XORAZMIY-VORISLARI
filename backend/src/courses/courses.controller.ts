@@ -31,6 +31,20 @@ export class CoursesController {
     return this.courses.listPublished();
   }
 
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.TEACHER, UserRole.ADMIN)
+  @Get('mine')
+  listMine(@Req() request: UserRequest) {
+    return this.courses.listMine(request.user);
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.TEACHER, UserRole.ADMIN)
+  @Get(':id/content')
+  getManageableCourse(@Param('id') id: string, @Req() request: UserRequest) {
+    return this.courses.getManageableCourse(id, request.user);
+  }
+
   @Get(':slug')
   getPublished(@Param('slug') slug: string) {
     return this.courses.getPublishedBySlug(slug);
@@ -59,5 +73,12 @@ export class CoursesController {
   @Delete(':id')
   remove(@Param('id') id: string, @Req() request: UserRequest) {
     return this.courses.remove(id, request.user);
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.TEACHER, UserRole.ADMIN)
+  @Patch(':id/publish')
+  publish(@Param('id') id: string, @Req() request: UserRequest) {
+    return this.courses.publish(id, request.user);
   }
 }

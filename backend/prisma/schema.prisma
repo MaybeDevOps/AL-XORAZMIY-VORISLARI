@@ -48,6 +48,17 @@ enum SubmissionStatus {
   REVIEWED
 }
 
+enum LearningEventType {
+  TRAINING
+  PRESENTATION
+}
+
+enum LearningEventStatus {
+  DRAFT
+  SCHEDULED
+  PUBLISHED
+}
+
 model User {
   id                      String       @id @default(cuid())
   email                   String       @unique
@@ -65,6 +76,7 @@ model User {
   quizAttempts            QuizAttempt[]
   assignmentSubmissions   AssignmentSubmission[]
   assignmentReviews       AssignmentSubmission[] @relation("SubmissionReviewer")
+  learningEvents          LearningEvent[]
   @@index([role, status])
 }
 
@@ -74,6 +86,7 @@ model Course {
   slug          String       @unique
   description   String       @db.Text
   coverImageUrl String?
+  priceUzs      Int          @default(0)
   status        CourseStatus @default(DRAFT)
   creatorId     String
   createdAt     DateTime     @default(now())
@@ -238,4 +251,21 @@ model AssignmentSubmission {
   reviewer      User?            @relation("SubmissionReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
   @@unique([assignmentId, userId])
   @@index([assignmentId, status])
+}
+
+model LearningEvent {
+  id          String              @id @default(cuid())
+  type        LearningEventType
+  title       String
+  description String              @db.Text
+  slides      Json?
+  status      LearningEventStatus @default(DRAFT)
+  scheduledAt DateTime?
+  creatorId   String
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  creator     User                @relation(fields: [creatorId], references: [id], onDelete: Restrict)
+
+  @@index([creatorId, status, scheduledAt])
+  @@index([status, scheduledAt])
 }

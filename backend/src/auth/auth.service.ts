@@ -1,14 +1,17 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
+import { timingSafeEqual } from 'node:crypto';
 import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
-import { UserStatus } from '@prisma/client';
+import { UserRole, UserStatus } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
+import { BootstrapAdminDto } from './dto/bootstrap-admin.dto';
 
 @Injectable()
 export class AuthService {
@@ -28,13 +31,18 @@ export class AuthService {
       type: argon2.argon2id,
     });
 
+    const role = input.accountType === 'TEACHER' ? UserRole.TEACHER : UserRole.STUDENT;
+    const localDevelopment = process.env.NODE_ENV === 'development';
+
     const user = await this.prisma.user.create({
       data: {
         email,
         passwordHash,
         firstName: input.firstName.trim(),
         lastName: input.lastName.trim(),
-        status: UserStatus.PENDING,
+        role,
+        status: localDevelopment ? UserStatus.ACTIVE : UserStatus.PENDING,
+        emailVerifiedAt: localDevelopment ? new Date() : undefined,
       },
       select: {
         id: true,
@@ -49,8 +57,46 @@ export class AuthService {
 
     return {
       user,
-      message: 'Hisob yaratildi. Kirishdan oldin administrator yoki email tasdiqlash jarayoni orqali hisob faollashtirilishi kerak.',
+      message: localDevelopment
+        ? 'Hisob yaratildi. Endi tizimga kirishingiz mumkin.'
+        : 'Hisob yaratildi va administrator tasdig‘ini kutmoqda.',
     };
+  }
+
+  async bootstrapAdmin(input: BootstrapAdminDto) {
+    const expectedToken = process.env.ADMIN_BOOTSTRAP_TOKEN;
+    if (!expectedToken || expectedToken.length < 32) {
+      throw new ForbiddenException('Administratorni sozlash serverda yoqilmagan.');
+    }
+    const expected = Buffer.from(expectedToken);
+    const supplied = Buffer.from(input.bootstrapToken);
+    if (expected.length !== supplied.length || !timingSafeEqual(expected, supplied)) {
+      throw new ForbiddenException('Bootstrap token noto‘g‘ri.');
+    }
+
+    const existingAdmin = await this.prisma.user.findFirst({
+      where: { role: UserRole.ADMIN },
+      select: { id: true },
+    });
+    if (existingAdmin) {
+      throw new ConflictException('Administrator hisobi allaqachon mavjud.');
+    }
+
+    const email = input.email.trim().toLowerCase();
+    const passwordHash = await argon2.hash(input.password, { type: argon2.argon2id });
+    const user = await this.prisma.user.create({
+      data: {
+        email,
+        passwordHash,
+        firstName: input.firstName.trim(),
+        lastName: input.lastName.trim(),
+        role: UserRole.ADMIN,
+        status: UserStatus.ACTIVE,
+        emailVerifiedAt: new Date(),
+      },
+      select: { id: true, email: true, firstName: true, lastName: true, role: true },
+    });
+    return { user, message: 'Administrator hisobi xavfsiz yaratildi.' };
   }
 
   async login(input: LoginDto) {

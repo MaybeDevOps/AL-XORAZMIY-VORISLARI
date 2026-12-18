@@ -8,8 +8,12 @@ async function bootstrap(): Promise<void> {
 
   app.use(cookieParser());
   app.setGlobalPrefix('api');
+  const configuredOrigins = process.env.CORS_ORIGIN?.split(',').map((origin) => origin.trim()).filter(Boolean) ?? [];
+  const localDevelopmentOrigins = process.env.NODE_ENV === 'development'
+    ? ['http://localhost:5173', 'http://127.0.0.1:5173']
+    : [];
   app.enableCors({
-    origin: process.env.CORS_ORIGIN?.split(',') ?? ['http://localhost:5173'],
+    origin: [...new Set([...configuredOrigins, ...localDevelopmentOrigins])],
     credentials: true,
   });
   app.useGlobalPipes(

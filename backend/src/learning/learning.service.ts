@@ -95,9 +95,12 @@ export class LearningService {
   async enroll(courseId: string, userId: string) {
     const course = await this.prisma.course.findFirst({
       where: { id: courseId, status: CourseStatus.PUBLISHED },
-      select: { id: true },
+      select: { id: true, priceUzs: true },
     });
     if (!course) throw new NotFoundException('Ochiq kurs topilmadi.');
+    if (course.priceUzs > 0) {
+      throw new ConflictException('Pullik kurs uchun avval tasdiqlangan to‘lov kerak.');
+    }
     const existing = await this.prisma.enrollment.findUnique({
       where: { userId_courseId: { userId, courseId } },
     });
@@ -117,8 +120,8 @@ export class LearningService {
     });
   }
 
-  listMyEnrollments(userId: string) {
-    return this.prisma.enrollment.findMany({
+  async listMyEnrollments(userId: string) {
+    const enrollments = await this.prisma.enrollment.findMany({
       where: { userId, status: { in: [EnrollmentStatus.ACTIVE, EnrollmentStatus.COMPLETED] } },
       orderBy: { enrolledAt: 'desc' },
       select: {
@@ -129,7 +132,23 @@ export class LearningService {
             modules: { select: { lessons: { where: { isPublished: true }, select: { id: true } } } },
           },
         },
+        user: {
+          select: {
+            lessonProgress: {
+              where: { lesson: { isPublished: true } },
+              select: { lessonId: true },
+            },
+          },
+        },
       },
+    });
+    return enrollments.map(({ user, ...enrollment }) => {
+      const lessonIds = enrollment.course.modules.flatMap((module) => module.lessons.map((lesson) => lesson.id));
+      const completed = user.lessonProgress.filter((progress) => lessonIds.includes(progress.lessonId)).length;
+      return {
+        ...enrollment,
+        progress: lessonIds.length ? Math.round((completed / lessonIds.length) * 100) : 0,
+      };
     });
   }
 
@@ -181,6 +200,101 @@ export class LearningService {
         lesson: { select: { title: true, module: { select: { title: true, course: { select: { id: true, title: true, slug: true } } } } } },
       },
     });
+  }
+
+  async listCourseProgress(courseId: string, actor: Actor) {
+    const course = await this.prisma.course.findUnique({
+      where: { id: courseId },
+      select: { id: true, creatorId: true },
+    });
+    if (!course) throw new NotFoundException('Kurs topilmadi.');
+    await this.assertCourseManager(courseId, actor);
+
+    const totalLessons = await this.prisma.lesson.count({
+      where: { isPublished: true, module: { courseId } },
+    });
+    const enrollments = await this.prisma.enrollment.findMany({
+      where: { courseId, status: { in: [EnrollmentStatus.ACTIVE, EnrollmentStatus.COMPLETED] } },
+      orderBy: { enrolledAt: 'desc' },
+      select: {
+        status: true,
+        enrolledAt: true,
+        user: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+            lessonProgress: {
+              where: { lesson: { isPublished: true, module: { courseId } } },
+              select: { id: true },
+            },
+          },
+        },
+      },
+    });
+
+    return enrollments.map(({ user, ...enrollment }) => {
+      const completedLessons = user.lessonProgress.length;
+      return {
+        studentId: user.id,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        email: user.email,
+        status: enrollment.status,
+        enrolledAt: enrollment.enrolledAt,
+        completedLessons,
+        totalLessons,
+        progress: totalLessons ? Math.round((completedLessons / totalLessons) * 100) : 0,
+      };
+    });
+  }
+
+  async getEnrolledCourse(courseId: string, userId: string) {
+    const enrollment = await this.prisma.enrollment.findUnique({
+      where: { userId_courseId: { userId, courseId } },
+      select: { status: true },
+    });
+    if (!enrollment || (enrollment.status !== EnrollmentStatus.ACTIVE && enrollment.status !== EnrollmentStatus.COMPLETED)) {
+      throw new ForbiddenException('Dars materiallarini ko‘rish uchun kursga yozilish kerak.');
+    }
+
+    const course = await this.prisma.course.findFirst({
+      where: { id: courseId, status: CourseStatus.PUBLISHED },
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        modules: {
+          orderBy: { position: 'asc' },
+          select: {
+            id: true,
+            title: true,
+            position: true,
+            lessons: {
+              where: { isPublished: true },
+              orderBy: { position: 'asc' },
+              select: { id: true, title: true, content: true, videoUrl: true, position: true },
+            },
+          },
+        },
+      },
+    });
+    if (!course) throw new NotFoundException('Ochiq kurs topilmadi.');
+
+    const lessonIds = course.modules.flatMap((module) => module.lessons.map((lesson) => lesson.id));
+    const completed = await this.prisma.lessonProgress.findMany({
+      where: { userId, lessonId: { in: lessonIds } },
+      select: { lessonId: true },
+    });
+    const completedIds = new Set(completed.map((item) => item.lessonId));
+    return {
+      ...course,
+      modules: course.modules.map((module) => ({
+        ...module,
+        lessons: module.lessons.map((lesson) => ({ ...lesson, completed: completedIds.has(lesson.id) })),
+      })),
+    };
   }
 
   private async assertCourseManager(courseId: string, actor: Actor) {

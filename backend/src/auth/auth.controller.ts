@@ -12,6 +12,7 @@ import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
+import { BootstrapAdminDto } from './dto/bootstrap-admin.dto';
 
 type RequestWithUser = Request & {
   user: { id: string; email: string; role: string };
@@ -24,6 +25,11 @@ export class AuthController {
   @Post('register')
   register(@Body() body: RegisterDto) {
     return this.auth.register(body);
+  }
+
+  @Post('bootstrap-admin')
+  bootstrapAdmin(@Body() body: BootstrapAdminDto) {
+    return this.auth.bootstrapAdmin(body);
   }
 
   @Post('login')

@@ -1,61 +1,205 @@
-import React, { useMemo, useState } from 'react';
-import { Atom, BookOpen, Code2, GraduationCap, LayoutDashboard, Search, Users, PlayCircle, CheckCircle2, Clock3, ArrowRight, Plus, X, Menu, Monitor, Trophy, Layers3 } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Atom, CheckCircle2 } from 'lucide-react';
+import AuthPage from './components/AuthPage';
+import AdminDashboard from './components/AdminDashboard';
+import PaymentPage from './components/PaymentPage';
+import SiteHeader from './components/SiteHeader';
+import StudentDashboard from './components/StudentDashboard';
+import TeacherDashboard from './components/TeacherDashboard';
+import {
+  AboutPage,
+  CourseDetails,
+  CoursesPage,
+  EventsPage,
+  HomePage,
+} from './components/PublicPages';
+import { api } from './lib/api';
+import { translate } from './i18n';
 
-const seed = [
-  {id:1,title:'Kompyuter savodxonligi',category:'Boshlang‘ich',level:'Boshlang‘ich',duration:'8 hafta',lessons:24,students:128,color:'blue',icon:Monitor,description:'Kompyuter, operatsion tizim, fayllar va internet bilan ishonchli ishlash asoslari.'},
-  {id:2,title:'Web dasturlash: Front-end',category:'Dasturlash',level:'Boshlang‘ich',duration:'12 hafta',lessons:36,students:86,color:'violet',icon:Code2,description:'HTML, CSS va JavaScript yordamida zamonaviy veb-sahifalar yaratish.'},
-  {id:3,title:'Python dasturlash',category:'Dasturlash',level:'O‘rta',duration:'10 hafta',lessons:30,students:64,color:'amber',icon:Atom,description:'Python sintaksisi, algoritmlar va amaliy dasturlar.'},
-  {id:4,title:'Algoritmlash asoslari',category:'Algoritmlar',level:'Boshlang‘ich',duration:'6 hafta',lessons:18,students:52,color:'green',icon:Layers3,description:'Masalani tahlil qilish, algoritm tuzish va blok-sxemalar.'}
-];
-const lessons = [
-  ['Kursga xush kelibsiz','6 daqiqa','Ushbu kursda mavzularni bosqichma-bosqich o‘rganasiz. Har bir modul nazariya, amaliy mashq va bilimni tekshirishdan iborat.'],
-  ['Asosiy tushunchalar','14 daqiqa','Yangi mavzuni o‘rganayotganda atamalarni yozib boring, misollarni mustaqil takrorlang.'],
-  ['Amaliy mashg‘ulot','20 daqiqa','Nazariy bilimni kichik amaliy vazifada qo‘llang va natijani tekshiring.']
-];
-const students = [
-  {name:'Aziza Karimova',email:'aziza@example.uz',course:'Web dasturlash: Front-end',progress:68},
-  {name:'Jasur Aliyev',email:'jasur@example.uz',course:'Python dasturlash',progress:42},
-  {name:'Madina Sobirova',email:'madina@example.uz',course:'Kompyuter savodxonligi',progress:91}
-];
-function stored(key, fallback){try{return JSON.parse(localStorage.getItem(key)) ?? fallback}catch{return fallback}}
-export default function App(){
- const [courses,setCourses]=useState(()=>stored('ak_courses',seed));
- const [enrolled,setEnrolled]=useState(()=>stored('ak_enrolled',[1,2]));
- const [page,setPage]=useState('home'),[active,setActive]=useState(null),[lesson,setLesson]=useState(0);
- const [query,setQuery]=useState(''),[filter,setFilter]=useState('Barchasi'),[mobile,setMobile]=useState(false);
- const [modal,setModal]=useState(false),[toast,setToast]=useState(''),[answer,setAnswer]=useState(''),[checked,setChecked]=useState(false);
- const [form,setForm]=useState({title:'',category:'Dasturlash',duration:'8 hafta',description:''});
- const notify=(s)=>{setToast(s);setTimeout(()=>setToast(''),2600)};
- const go=(p)=>{setPage(p);setActive(null);setMobile(false)};
- const open=(c)=>{setActive(c);setLesson(0);setAnswer('');setChecked(false);setPage('course')};
- const join=(c)=>{if(!enrolled.includes(c.id)){const next=[...enrolled,c.id];setEnrolled(next);localStorage.setItem('ak_enrolled',JSON.stringify(next));notify('Kurs ro‘yxatingizga qo‘shildi')}else notify('Siz ushbu kursga yozilgansiz')};
- const add=(e)=>{e.preventDefault();const c={...form,id:Date.now(),level:'Boshlang‘ich',lessons:12,students:0,color:'blue'};const next=[c,...courses];setCourses(next);localStorage.setItem('ak_courses',JSON.stringify(next));setForm({title:'',category:'Dasturlash',duration:'8 hafta',description:''});setModal(false);notify('Yangi kurs yaratildi')};
- const filtered=useMemo(()=>courses.filter(c=>(filter==='Barchasi'||c.category===filter)&&(c.title.toLowerCase().includes(query.toLowerCase())||c.description.toLowerCase().includes(query.toLowerCase()))),[courses,filter,query]);
- const nav=[['home','Bosh sahifa',LayoutDashboard],['catalog','Kurslar katalogi',BookOpen],['my','Mening ta’limim',GraduationCap],['admin','Boshqaruv paneli',Users]];
- const title=page==='course'?active?.title:nav.find(n=>n[0]===page)?.[1];
- return <div className="app">
-  <aside className={mobile?'sidebar show':'sidebar'}>
-   <div className="brand"><span className="brand-icon"><Atom/></span><div><b>AL-XORAZMIY</b><small>VORISLARI</small></div><button className="mobile-close" onClick={()=>setMobile(false)}><X/></button></div>
-   <p className="side-label">TA’LIM PLATFORMASI</p>
-   {nav.map(([id,label,Icon])=><button key={id} className={'nav '+(page===id?'selected':'')} onClick={()=>go(id)}><Icon size={18}/>{label}{id==='my'&&<small>{enrolled.length}</small>}</button>)}
-   <div className="side-bottom"><b>Administrator</b><small>Demo hisob · Demo muhit</small></div>
-  </aside>
-  {mobile&&<button className="scrim" onClick={()=>setMobile(false)} aria-label="Menyuni yopish"/>}
-  <main>
-   <header><button className="hamb" onClick={()=>setMobile(true)}><Menu/></button><span>Platforma　›　<b>{title}</b></span><span className="badge">● DEMO MUHIT</span></header>
-   <section className="content">
-    {page==='home'&&<><div className="hero"><div><span className="kicker">✦ KELAJAK SARI BIR QADAM</span><h1>Bilim bilan<br/><em>kelajakni yarat!</em></h1><p>Al-Xorazmiy merosidan ilhomlanib, zamonaviy IT bilimlarini o‘rganing va g‘oyalaringizni loyihalarga aylantiring.</p><button className="primary" onClick={()=>go('catalog')}>Kurslarni ko‘rish <ArrowRight size={17}/></button></div><div className="hero-symbol"><Atom size={150}/></div></div><div className="section-title"><div><small>PLATFORMADAGI FAOLIYAT</small><h2>Ta’lim ko‘rsatkichlari</h2></div><span>Demo ma’lumotlar</span></div><div className="stats"><Stat icon={BookOpen} label="Mavjud kurslar" value={courses.length}/><Stat icon={GraduationCap} label="Mening kurslarim" value={enrolled.length}/><Stat icon={Users} label="O‘quvchilar" value="330"/><Stat icon={Trophy} label="O‘quv faolligi" value="Faol"/></div><div className="section-title"><div><small>BILIM OLISHNI BOSHLANG</small><h2>Tavsiya etilgan kurslar</h2></div><button className="text-btn" onClick={()=>go('catalog')}>Barcha kurslar →</button></div><div className="grid">{courses.slice(0,3).map(c=><CourseCard key={c.id} course={c} open={open}/>)}</div></>}
-    {page==='catalog'&&<><PageTitle title="Kurslar katalogi" desc="Maqsadingizga mos kursni tanlang va yangi bilimlarni egallashni boshlang."/><div className="tools"><div className="search"><Search/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Kurs nomi yoki mavzu bo‘yicha qidirish..."/></div><div className="filters">{['Barchasi','Boshlang‘ich','Dasturlash','Algoritmlar'].map(x=><button className={filter===x?'active':''} onClick={()=>setFilter(x)} key={x}>{x}</button>)}</div></div><p className="muted">{filtered.length} ta kurs topildi</p><div className="grid">{filtered.map(c=><div key={c.id}><CourseCard course={c} open={open}/><button className="join" onClick={()=>join(c)}>{enrolled.includes(c.id)?'Ro‘yxatdan o‘tilgan':'Kursga yozilish'} →</button></div>)}</div>{!filtered.length&&<p>Kurs topilmadi. Qidiruv yoki filtrni o‘zgartiring.</p>}</>}
-    {page==='my'&&<><PageTitle title="Mening ta’limim" desc="Yozilgan kurslaringiz va keyingi darslaringiz."/><div className="summary"><small>FAOL KURSLAR</small><strong>{courses.filter(c=>enrolled.includes(c.id)).length}</strong><p>O‘qishni davom ettirishingiz mumkin</p></div><div className="learning">{courses.filter(c=>enrolled.includes(c.id)).map(c=><div className="learn-card" key={c.id}><b>{c.title}</b><span>{c.lessons} ta dars · {c.duration}</span><button className="primary" onClick={()=>open(c)}>Davom etish →</button></div>)}</div></>}
-    {page==='admin'&&<><PageTitle title="Boshqaruv paneli" desc="Kurslar va o‘quvchilar bo‘yicha umumiy ma’lumotlar." action={<button className="primary" onClick={()=>setModal(true)}><Plus size={16}/> Yangi kurs</button>}/><div className="stats"><Stat icon={BookOpen} label="Jami kurslar" value={courses.length}/><Stat icon={Users} label="O‘quvchilar" value="330"/><Stat icon={Layers3} label="Faol guruhlar" value="12"/><Stat icon={Trophy} label="Tugatish darajasi" value="76%"/></div><div className="panel"><h3>Kurslarni boshqarish</h3><table><thead><tr><th>KURS NOMI</th><th>YO‘NALISH</th><th>DAVOMIYLIGI</th><th>DARSLAR</th></tr></thead><tbody>{courses.map(c=><tr key={c.id}><td>{c.title}</td><td>{c.category}</td><td>{c.duration}</td><td>{c.lessons}</td></tr>)}</tbody></table></div><div className="panel"><h3>So‘nggi o‘quvchilar <small>Namuna ma’lumotlar</small></h3>{students.map(s=><div className="student" key={s.email}><b>{s.name}</b><span>{s.email} · {s.course}</span><strong>{s.progress}%</strong></div>)}</div></>}
-    {page==='course'&&active&&<><button className="back" onClick={()=>go('catalog')}>← Kurslar katalogiga qaytish</button><div className="course-hero"><small>{active.category} · {active.level}</small><h1>{active.title}</h1><p>{active.description}</p><span>{active.duration}　·　{active.lessons} ta dars　·　{active.students} o‘quvchi</span>{!enrolled.includes(active.id)&&<button className="primary" onClick={()=>join(active)}>Kursga yozilish</button>}</div><div className="lesson-layout"><div className="panel"><div className="video"><PlayCircle size={52}/><b>VIDEO DARSI</b><small>{lessons[lesson][1]}</small></div><small>1-MODUL · {lesson+1}-DARS</small><h2>{lessons[lesson][0]}</h2><p>{lessons[lesson][2]}</p><div className="lesson-actions"><button disabled={!lesson} onClick={()=>setLesson(v=>v-1)}>Oldingi dars</button><button className="primary" onClick={()=>lesson<2?setLesson(v=>v+1):notify('Modul yakunlandi!')}>{lesson===2?'Modulni yakunlash':'Keyingi dars →'}</button></div></div><div className="panel"><h3>Kurs dasturi</h3>{lessons.map((l,i)=><button className={'lesson '+(lesson===i?'current':'')} key={l[0]} onClick={()=>setLesson(i)}>{i+1}. {l[0]} <small>{l[1]}</small></button>)}</div></div><div className="panel quiz"><small>BILIMNI TEKSHIRISH</small><h3>O‘quv jarayonida bilimni mustahkamlash uchun nima muhim?</h3>{['Faqat matnni tez o‘qish','Amaliy mashqlarni bajarish va natijani tekshirish','Darslarni o‘tkazib yuborish'].map(x=><label key={x}><input type="radio" name="quiz" checked={answer===x} onChange={()=>{setAnswer(x);setChecked(false)}}/>{x}</label>)}<button className="primary" disabled={!answer} onClick={()=>setChecked(true)}>Javobni tekshirish</button>{checked&&<p className={answer.startsWith('Amaliy')?'good':'bad'}>{answer.startsWith('Amaliy')?'To‘g‘ri! Amaliyot bilimni mustahkamlaydi.':'Yana bir bor urinib ko‘ring.'}</p>}</div></>}
-   </section>
-   <footer>© 2026 Al-Xorazmiy vorislari <span>Bilim • Tafakkur • Kelajak</span></footer>
-  </main>
-  {modal&&<div className="overlay" onClick={()=>setModal(false)}><form className="modal" onSubmit={add} onClick={e=>e.stopPropagation()}><button type="button" className="x" onClick={()=>setModal(false)}><X/></button><small>ADMINISTRATOR</small><h2>Yangi kurs yaratish</h2><label>Kurs nomi<input required value={form.title} onChange={e=>setForm({...form,title:e.target.value})}/></label><label>Yo‘nalish<select value={form.category} onChange={e=>setForm({...form,category:e.target.value})}><option>Dasturlash</option><option>Boshlang‘ich</option><option>Algoritmlar</option><option>Dizayn</option></select></label><label>Davomiyligi<input value={form.duration} onChange={e=>setForm({...form,duration:e.target.value})}/></label><label>Tavsif<textarea value={form.description} onChange={e=>setForm({...form,description:e.target.value})}/></label><button className="primary">Kursni yaratish</button></form></div>}
-  {toast&&<div className="toast"><CheckCircle2 size={18}/>{toast}</div>}
- </div>
+function readSetting(key, fallback) {
+  try { return localStorage.getItem(key) || fallback; } catch { return fallback; }
 }
-function Stat({icon:Icon,label,value}){return <div className="stat"><span><Icon/></span><small>{label}</small><b>{value}</b><em>Platforma statistikasi</em></div>}
-function PageTitle({title,desc,action}){return <div className="page-title"><div><small>TA’LIM PLATFORMASI</small><h1>{title}</h1><p>{desc}</p></div>{action}</div>}
-function CourseCard({course,open}){const Icon=course.icon||BookOpen;return <article className="course-card"><div className={'cover '+course.color}><div>{course.category}<Icon size={24}/></div><h3>{course.title}</h3><span>{course.duration}　·　{course.lessons} dars</span></div><div className="card-body"><h3>{course.title}</h3><p>{course.description}</p><div>{course.level}<button onClick={()=>open(course)} aria-label="Kursni ochish"><ArrowRight/></button></div></div></article>}
+
+export default function App() {
+  const [language, setLanguageState] = useState(() => readSetting('ak_language', 'uz'));
+  const [themePreference, setThemePreference] = useState(() => readSetting('ak_theme', 'system'));
+  const [systemDark, setSystemDark] = useState(() => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false);
+  const [route, setRoute] = useState('home');
+  const [authMode, setAuthMode] = useState('login');
+  const [authUser, setAuthUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState('');
+  const [authNotice, setAuthNotice] = useState('');
+  const [courses, setCourses] = useState([]);
+  const [events, setEvents] = useState([]);
+  const [selectedCourse, setSelectedCourse] = useState(null);
+  const [toast, setToast] = useState('');
+  const toastTimer = useRef(null);
+  const t = useCallback((key) => translate(language, key), [language]);
+  const resolvedTheme = themePreference === 'system' ? (systemDark ? 'dark' : 'light') : themePreference;
+
+  const notify = useCallback((message) => {
+    setToast(message);
+    window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(''), 3200);
+  }, []);
+
+  const loadPublicData = useCallback(async () => {
+    const [courseResult, eventResult] = await Promise.allSettled([
+      api.courses.list(),
+      api.get('/events/public'),
+    ]);
+    if (courseResult.status === 'fulfilled') setCourses(courseResult.value);
+    if (eventResult.status === 'fulfilled') setEvents(eventResult.value);
+  }, []);
+
+  useEffect(() => {
+    const media = window.matchMedia?.('(prefers-color-scheme: dark)');
+    if (!media) return undefined;
+    const handleChange = (event) => setSystemDark(event.matches);
+    media.addEventListener?.('change', handleChange);
+    return () => media.removeEventListener?.('change', handleChange);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = resolvedTheme;
+    document.documentElement.lang = language;
+    document.documentElement.style.colorScheme = resolvedTheme;
+    try {
+      localStorage.setItem('ak_language', language);
+      localStorage.setItem('ak_theme', themePreference);
+    } catch { /* Browser storage may be disabled; the current session still works. */ }
+  }, [language, resolvedTheme, themePreference]);
+
+  useEffect(() => {
+    let mounted = true;
+    Promise.allSettled([api.auth.me(), loadPublicData()]).then(([profile]) => {
+      if (mounted && profile.status === 'fulfilled') setAuthUser(profile.value);
+      if (mounted) setAuthLoading(false);
+    });
+    return () => { mounted = false; };
+  }, [loadPublicData]);
+
+  function startAuth(mode) {
+    setAuthMode(mode);
+    setAuthError('');
+    setAuthNotice('');
+    setRoute('auth');
+  }
+
+  function navigate(nextRoute) {
+    const neededRole = nextRoute === 'teacher' ? 'TEACHER' : nextRoute === 'student' ? 'STUDENT' : nextRoute === 'admin' ? 'ADMIN' : null;
+    if (neededRole && authUser?.role !== neededRole && !(nextRoute === 'teacher' && authUser?.role === 'ADMIN')) {
+      startAuth('login');
+      setAuthError(t('unauthorized'));
+      return;
+    }
+    setRoute(nextRoute);
+    setAuthError('');
+    setAuthNotice('');
+  }
+
+  async function handleAuthSubmit(form, validationError) {
+    setAuthError('');
+    setAuthNotice('');
+    if (validationError) {
+      setAuthError(validationError);
+      return;
+    }
+    setAuthBusy(true);
+    try {
+      if (authMode === 'register') {
+        const registration = await api.auth.register({
+          accountType: form.accountType,
+          firstName: form.firstName,
+          lastName: form.lastName,
+          email: form.email,
+          password: form.password,
+        });
+        if (registration.user?.status !== 'ACTIVE') {
+          setAuthNotice(t('pendingApproval'));
+          return;
+        }
+      }
+
+      await api.auth.login({ email: form.email, password: form.password });
+      const profile = await api.auth.me();
+      setAuthUser(profile);
+      setRoute(profile.role === 'ADMIN' ? 'admin' : profile.role === 'TEACHER' ? 'teacher' : 'student');
+      await loadPublicData();
+    } catch (error) {
+      setAuthError(error.status === 0 ? t('networkError') : t('authError'));
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function signOut() {
+    try { await api.auth.logout(); } catch { /* Clear the local view even if the API is unavailable. */ }
+    setAuthUser(null);
+    setRoute('home');
+    notify(t('signedOut'));
+  }
+
+  function openCourse(course) {
+    setSelectedCourse(course);
+    setRoute('course');
+  }
+
+  async function enroll(course) {
+    if (!authUser || authUser.role !== 'STUDENT') {
+      startAuth('login');
+      return;
+    }
+    try {
+      await api.post(`/courses/${encodeURIComponent(course.id)}/enroll`, {});
+      notify(t('enrolled'));
+      setRoute('student');
+    } catch (error) {
+      notify(error.status === 0 ? t('networkError') : t('enrollError'));
+    }
+  }
+
+  function startPayment(course) {
+    if (!authUser || authUser.role !== 'STUDENT') {
+      startAuth('login');
+      return;
+    }
+    setSelectedCourse(course);
+    setRoute('payment');
+  }
+
+  if (authLoading) {
+    return <div className="boot-screen"><span className="brand-mark"><Atom size={23}/></span><span className="loading-ring"/><p>{t('pleaseWait')}</p></div>;
+  }
+
+  return <div className="app-shell" data-theme={resolvedTheme}>
+    <SiteHeader
+      t={t}
+      language={language}
+      setLanguage={setLanguageState}
+      themePreference={themePreference}
+      setThemePreference={setThemePreference}
+      user={authUser}
+      route={route}
+      onNavigate={navigate}
+      onAuth={startAuth}
+      onSignOut={signOut}
+    />
+    <main id="main-content">
+      {route === 'home' && <HomePage language={language} t={t} courses={courses} events={events} onNavigate={navigate} onOpenCourse={openCourse}/>}
+      {route === 'courses' && <CoursesPage language={language} t={t} courses={courses} onOpenCourse={openCourse}/>}
+      {route === 'about' && <AboutPage t={t}/>}
+      {route === 'events' && <EventsPage t={t} language={language} events={events}/>}
+      {route === 'auth' && <AuthPage t={t} mode={authMode} onModeChange={setAuthMode} onSubmit={handleAuthSubmit} busy={authBusy} error={authError} notice={authNotice}/>}
+      {route === 'course' && selectedCourse && <CourseDetails course={selectedCourse} language={language} t={t} onBack={() => navigate('courses')} onEnroll={() => enroll(selectedCourse)} onPay={() => startPayment(selectedCourse)}/>}
+      {route === 'payment' && selectedCourse && <PaymentPage course={selectedCourse} t={t} onBack={() => navigate('courses')}/>}
+      {route === 'teacher' && authUser && (authUser.role === 'TEACHER' || authUser.role === 'ADMIN') && <TeacherDashboard t={t} language={language} notify={notify}/>}
+      {route === 'student' && authUser?.role === 'STUDENT' && <StudentDashboard t={t} onBrowse={() => navigate('courses')} notify={notify}/>}
+      {route === 'admin' && authUser?.role === 'ADMIN' && <AdminDashboard t={t} language={language} notify={notify}/>}
+    </main>
+    {route !== 'auth' && <footer className="site-footer"><div className="footer-brand"><span className="brand-mark"><Atom size={19}/></span><span><strong>AL-XORAZMIY</strong><small>VORISLARI</small></span></div><span>© 2026 · {t('footer')}</span><button className="footer-link" onClick={() => navigate('about')}>{t('about')}</button></footer>}
+    {toast && <div className="toast-message" role="status" aria-live="polite"><CheckCircle2 size={18}/>{toast}</div>}
+  </div>;
+}
